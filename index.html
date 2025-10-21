@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leaflet Choropleth Map</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- CSS personnalisé -->
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+    .leaflet-container {
+      height: 400px;
+      width: 600px;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    /* CSS pour la boîte info */
+    .info {
+      padding: 6px 8px;
+      font: 14px/16px Arial, Helvetica, sans-serif;
+      background: rgba(255,255,255,0.8);
+      box-shadow: 0 0 15px rgba(0,0,0,0.2);
+      border-radius: 5px;
+    }
+    .info h4 {
+      margin: 0 0 5px;
+      color: #777;
+    }
+
+/* CSS pour la légende */
+.legend {
+    background: rgba(255, 255, 255, 0.9);
+    padding: 8px 12px;
+    font: 14px/16px Arial, Helvetica, sans-serif;
+    box-shadow: 0 0 15px rgba(0,0,0,0.2);
+    border-radius: 5px;
+    line-height: 24px;
+}
+
+.legend i {
+    width: 20px;
+    height: 20px;
+    float: left;
+    margin-right: 8px;
+    border: 1px solid #999;
+    opacity: 0.9;
+}
+
+  </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<script src="MAROC.geojson"></script>
+<script>
+  const map = L.map('map').setView([33.97687, -6.86597], 13);
+
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
+
+  // Fonction pour choisir la couleur selon la population
+  function getColor(Populatio) {
+    return Populatio > 6195165 ? '#800026' :
+           Populatio > 4701365 ? '#BD0026' :
+           Populatio > 3207565 ? '#E31A1C' :
+           Populatio > 1713765 ? '#FC4E2A' :
+           Populatio > 0 ? '#FFEDA0' :
+           '#CCCCCC';
+  }
+
+  // Style des régions
+  function style(feature) {
+    return {
+      fillColor: getColor(Number(feature.properties[" Populatio"])),
+      weight: 2,
+      opacity: 1,
+      color: 'white',
+      dashArray: '3',
+      fillOpacity: 0.7
+    };
+  }
+
+  // Contrôle info
+  var info = L.control();
+
+  info.onAdd = function(map) {
+    this._div = L.DomUtil.create('div', 'info'); 
+    this.update();
+    return this._div;
+  };
+
+  info.update = function(props) {
+    this._div.innerHTML = '<h4>Morocco Population Density</h4>' +
+      (props ? '<b>' + (props.name || 'Region inconnue') + '</b><br />' + 
+      props[" Populatio"] + ' people' : 'Hover over a region');
+  };
+
+  info.addTo(map);
+
+  // Highlight et reset
+  function highlightFeature(e) {
+    var layer = e.target;
+    layer.setStyle({ weight: 5, color: '#666', dashArray: '', fillOpacity: 0.7 });
+    layer.bringToFront();
+    info.update(layer.feature.properties);
+  }
+
+  function resetHighlight(e) {
+    geojson.resetStyle(e.target);
+    info.update();
+  }
+
+  function zoomToFeature(e) {
+    map.fitBounds(e.target.getBounds());
+  }
+
+  function onEachFeature(feature, layer) {
+    layer.on({
+      mouseover: highlightFeature,
+      mouseout: resetHighlight,
+      click: zoomToFeature
+    });
+  }
+
+  // Ajouter le GeoJSON
+  var geojson = L.geoJson(MAROC, {
+    style: style,
+    onEachFeature: onEachFeature
+  }).addTo(map);
+
+  // Légende
+  const legend = L.control({ position: 'bottomright' });
+
+  legend.onAdd = function (map) {
+    const div = L.DomUtil.create('div', 'info legend');
+    const grades = [0, 1713765.4, 3207565.8, 4701366.2, 6195166.6];
+    const labels = [];
+
+    for (let i = 0; i < grades.length; i++) {
+      const from = grades[i];
+      const to = grades[i + 1];
+
+      labels.push(
+        `<i style="background:${getColor(from + 1)}"></i> ` +
+        from.toLocaleString() + (to ? ` &ndash; ${to.toLocaleString()}` : '+')
+      );
+    }
+    div.innerHTML = labels.join('<br>');
+    return div;
+  };
+
+  legend.addTo(map);
+</script>
+
+</body>
+</html>
